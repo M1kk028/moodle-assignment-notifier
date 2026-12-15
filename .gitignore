@@ -1,0 +1,12 @@
+# 秘密情報が書かれた.envファイルはGit管理から除外する
+.env
+
+# Pythonの実行時に自動生成されるファイル・フォルダ
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 課題の一覧（前回チェック時のデータ）は個人の情報なのでGitに含めない
+# GitHub Actionsでは actions/cache で次回の実行に引き継ぐ
+data/

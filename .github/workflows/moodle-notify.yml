@@ -1,0 +1,61 @@
+# Moodleの課題チェック＆メール通知を、毎日決まった時刻に自動実行するワークフロー。
+
+name: Moodle課題チェック
+
+on:
+  # 毎日決まった時刻に自動実行する（cronはUTC基準の時刻で指定する）
+  # "0 22 * * *" は UTC 22:00 = 日本時間(JST) 翌朝7:00 に相当する
+  schedule:
+    - cron: "0 22 * * *"
+  # GitHubの画面から手動でも実行できるようにする（動作確認用）
+  workflow_dispatch:
+
+# リポジトリの中身を読むだけなので、読み取り権限だけにする
+permissions:
+  contents: read
+
+jobs:
+  check-and-notify:
+    runs-on: ubuntu-latest
+
+    steps:
+      # リポジトリの中身を取得する
+      - name: リポジトリをチェックアウト
+        uses: actions/checkout@v4
+
+      # Pythonの実行環境を用意する
+      - name: Pythonをセットアップ
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 必要なライブラリをインストールする
+      - name: ライブラリをインストール
+        run: pip install -r requirements.txt
+
+      # 前回のチェック結果（data/last_check.json）をキャッシュから取り出す
+      # 課題の一覧は個人の情報なので、リポジトリにはコミットしない
+      - name: 前回のチェック結果を復元
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: last-check-${{ github.run_id }}
+          restore-keys: last-check-
+
+      # 課題チェック＆メール通知を実行する
+      # 秘密情報はGitHubリポジトリの「Secrets」から環境変数として渡す
+      - name: 課題チェックを実行
+        env:
+          MOODLE_ICAL_URL: ${{ secrets.MOODLE_ICAL_URL }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          NOTIFY_TO_ADDRESS: ${{ secrets.NOTIFY_TO_ADDRESS }}
+        run: python main.py
+
+      # 今回のチェック結果を、次回の実行で比較できるようキャッシュに保存する
+      - name: チェック結果を保存
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: last-check-${{ github.run_id }}
